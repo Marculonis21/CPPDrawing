@@ -94,22 +94,7 @@ vec3 get_color(vec2 coords, vec3 normal)
     return color;
 }
 
-vec3 get_normal(vec2 coords)
-{
-    float vHeight = get_height(coords);
-    float uHeight = coords.y == tTextureSize-1 ? vHeight : get_height(coords+vec2( 0, 1));
-    float rHeight = coords.x == tTextureSize-1 ? vHeight : get_height(coords+vec2( 1, 0));
-
-    // amount of quad * tess factor
-    const float step = 1;
-    vec3 vertex = vec3(coords.x,      tTextureSize*vHeight, coords.y);
-    vec3 UP     = vec3(coords.x,      tTextureSize*uHeight, coords.y+step);
-    vec3 RIGHT  = vec3(coords.x+step, tTextureSize*rHeight, coords.y);
-
-    return -normalize(cross(RIGHT-vertex,UP-vertex));
-}
-
-vec3 _get_normal(vec2 coords) {
+vec3 get_normal(vec2 coords) {
 
     vec2 vx10 = coords.x == tTextureSize-1 ? coords : vec2(coords + vec2(1, 0));
     vec2 vx11 = coords.x == 0              ? coords : vec2(coords + vec2(-1, 0));
@@ -123,18 +108,19 @@ vec3 _get_normal(vec2 coords) {
     vec2 vy20 = (coords.x == tTextureSize-1 || coords.y == 0)              ? coords : vec2(coords + vec2(1, -1));
     vec2 vy21 = (coords.x == 0 || coords.y == tTextureSize-1)              ? coords : vec2(coords + vec2(-1, 1));
 
+    float heightScale = tTextureSize / 8.0; // mesh 8 units wide
 
-    vec3 x10 = vec3(vx10.x, tTextureSize*get_height(vx10), vx10.y);
-    vec3 x11 = vec3(vx11.x, tTextureSize*get_height(vx11), vx11.y);
+    vec3 x10 = vec3(vx10.x, heightScale*get_height(vx10), vx10.y);
+    vec3 x11 = vec3(vx11.x, heightScale*get_height(vx11), vx11.y);
 
-    vec3 y10 = vec3(vy10.x, tTextureSize*get_height(vy10), vy10.y);
-    vec3 y11 = vec3(vy11.x, tTextureSize*get_height(vy11), vy11.y);
+    vec3 y10 = vec3(vy10.x, heightScale*get_height(vy10), vy10.y);
+    vec3 y11 = vec3(vy11.x, heightScale*get_height(vy11), vy11.y);
 
-    vec3 x20 = vec3(vx20.x, tTextureSize*get_height(vx20), vx20.y);
-    vec3 x21 = vec3(vx21.x, tTextureSize*get_height(vx21), vx21.y);
+    vec3 x20 = vec3(vx20.x, heightScale*get_height(vx20), vx20.y);
+    vec3 x21 = vec3(vx21.x, heightScale*get_height(vx21), vx21.y);
 
-    vec3 y20 = vec3(vy20.x, tTextureSize*get_height(vy20), vy20.y);
-    vec3 y21 = vec3(vy21.x, tTextureSize*get_height(vy21), vy21.y);
+    vec3 y20 = vec3(vy20.x, heightScale*get_height(vy20), vy20.y);
+    vec3 y21 = vec3(vy21.x, heightScale*get_height(vy21), vy21.y);
 
     vec3 x1 = x10 - x11;
     vec3 y1 = y10 - y11;
@@ -147,13 +133,28 @@ vec3 _get_normal(vec2 coords) {
     return -normalize(N0+N1);
 }
 
+float get_slope(vec2 coords) {
+    float last = tTextureSize - 1;
+    float h = get_height(coords);
+
+    float lowest = h;
+    lowest = min(lowest, get_height(vec2(max(coords.x - 1, 0), coords.y)));
+    lowest = min(lowest, get_height(vec2(min(coords.x + 1, last), coords.y)));
+    lowest = min(lowest, get_height(vec2(coords.x, max(coords.y - 1, 0))));
+    lowest = min(lowest, get_height(vec2(coords.x, min(coords.y + 1, last))));
+
+    float drop = (h - lowest) * tTextureSize / 8.0; // mesh 8 units wide
+    return drop / sqrt(1.0 + drop*drop);
+}
+
 void main()
 {
     vec2 coords = gl_GlobalInvocationID.xy;
 
-    vec3 normal = _get_normal(coords);
+    vec3 normal = get_normal(coords);
+    float slope = get_slope(coords);
     vec4 albedoHeight = vec4(get_color(coords, normal).rgb, get_height(coords));
 
     imageStore(albedoHeightSampler, ivec2(coords), albedoHeight);
-    imageStore(normalSampler, ivec2(coords), vec4(normal, 0));
+    imageStore(normalSampler, ivec2(coords), vec4(normal, slope));
 }

@@ -47,7 +47,8 @@ public:
     Compute(const char *compute_shader_path);
     ~Compute();
  
-    void useShader(GLuint workGroup_X, GLuint workGroup_Y, GLuint workGroup_Z);
+    void dispatch(GLuint workGroup_X, GLuint workGroup_Y, GLuint workGroup_Z);
+    void use();
     void wait();
 
     void set_int(const std::string & name, int value) const;

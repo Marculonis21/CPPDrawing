@@ -50,7 +50,7 @@ void main()
 
     float wHeightAvg = (wHeight + wHeightNew) / 2.0;
 
-    vec2 newVel = dFlow / (L_CELL * wHeightAvg);
+    vec2 newVel = wHeightAvg < 1e-5 ? vec2(0,0) : dFlow / (L_CELL * wHeightAvg);
 
     vec4 waterTexture = vec4(newVel, wHeight, wHeightNew);
     //waterTexture.xy = newVel;

@@ -55,8 +55,8 @@ void main()
     float a_R = (G * dh_R) / L_PIPE;
     float a_D = (G * dh_D) / L_PIPE;
 
-    float A_PIPE = (wHeight+tHeight)*50;
-    //float A_PIPE = 50;
+    // float A_PIPE = (wHeight+tHeight)*50;
+    const float A_PIPE = 50;
 
     // no slip - no water can flow out of the grid
     flow.r = coords.x == 0              ? 0 : max(0, flow.r + timeStep*A_PIPE*a_L);
@@ -69,7 +69,7 @@ void main()
 
     // float K = min(1, (wHeight*1*1)/((fSum)*timeStep));
     // outflow dampening
-    float K = clamp((wHeight*L_CELL*L_CELL)/(fSum*timeStep), 0.0f, 0.995f);
+    float K = clamp((wHeight*L_CELL*L_CELL)/max(fSum*timeStep, 1e-6), 0.0f, 0.995f);
 
     // imageStore(waterTextureSampler, ivec2(coords), vec4(0,0,0, wHeight));
     imageStore(waterFlowSampler, ivec2(coords), K*flow);

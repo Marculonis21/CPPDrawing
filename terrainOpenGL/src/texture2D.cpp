@@ -22,6 +22,7 @@ Texture2D::Texture2D(GLsizei width, GLsizei height, GLuint slot, GLenum format)
     glTextureParameteri(textureID, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
     glTextureStorage2D(textureID, 1, format, width, height);
+    // binding read by compute shaders
     glBindImageTexture(slot, textureID, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F);
 
     std::vector<GLubyte> tData(this->width*this->height*4, 0);
@@ -79,6 +80,7 @@ void Texture2D::AddData(GLenum pixelFormat, GLenum type, void* pixels)
 void Texture2D::Activate()
 {
     glActiveTexture(GL_TEXTURE0+bindSlot);
+    // binding necessary for drawing shaders
     glBindTexture(GL_TEXTURE_2D, textureID);
 }
 

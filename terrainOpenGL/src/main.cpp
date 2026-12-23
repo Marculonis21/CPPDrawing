@@ -12,7 +12,6 @@
 #include <stdlib.h>
 #include <string>
 #include <sys/types.h>
-#include <tbb/tbb_stddef.h>
 #include <vector>
 
 #include "imgui/imgui.h"
@@ -91,7 +90,8 @@ int main() {
     Shader mainShader;
     mainShader.addShader("assets/shaders/TransformVertexShader.glsl",
                          GL_VERTEX_SHADER);
-    mainShader.addShader("assets/shaders/TextureFragmentShader.glsl",
+    // mainShader.addShader("assets/shaders/TextureFragmentShader.glsl",
+    mainShader.addShader("assets/shaders/greybox_fragment.glsl",
                          GL_FRAGMENT_SHADER);
     mainShader.addShader("assets/shaders/tesc.glsl", GL_TESS_CONTROL_SHADER);
     mainShader.addShader("assets/shaders/tese.glsl", GL_TESS_EVALUATION_SHADER);
@@ -122,6 +122,7 @@ int main() {
     Compute erosionFlow("assets/shaders/erosion_flow.glsl");
     Compute erosionFlowVelocityField("assets/shaders/erosion_flow_velocity_field.glsl");
     Compute erosionDeposition("assets/shaders/erosion_deposition.glsl");
+    Compute erosionSlippage("assets/shaders/erosion_slippage.glsl");
     Compute erosionTransport("assets/shaders/erosion_transport.glsl");
     Compute erosionEvaporation("assets/shaders/erosion_evaporation.glsl");
 
@@ -155,15 +156,17 @@ int main() {
     Texture2D waterTexture(waterTextureSize,waterTextureSize, 2, GL_RGBA32F);
     Texture2D waterFlowTexture(waterTextureSize,waterTextureSize, 3, GL_RGBA32F);
     Texture2D sedimentTexture(waterTextureSize,waterTextureSize, 4, GL_RGBA32F);
+    Texture2D sedimentTmpTexture(waterTextureSize,waterTextureSize, 5, GL_RGBA32F);
+    Texture2D heightTmpTexture(textureSize, textureSize, 6, GL_RGBA32F);
 
     // Load textures
-    Texture2D rock_face_albedo("assets/textures/rock_face_03_4k/rock_face_03_diff_4k.png", 5, GL_RGB);
-    Texture2D rock_face_arm("assets/textures/rock_face_03_4k/rock_face_03_arm_4k.png", 6, GL_RGB);
-    Texture2D rock_face_normal("assets/textures/rock_face_03_4k/rock_face_03_nor_gl_4k.png", 7, GL_RGB);
+    // Texture2D rock_face_albedo("assets/textures/rock_face_03_4k/rock_face_03_diff_4k.png", 5, GL_RGB);
+    // Texture2D rock_face_arm("assets/textures/rock_face_03_4k/rock_face_03_arm_4k.png", 6, GL_RGB);
+    // Texture2D rock_face_normal("assets/textures/rock_face_03_4k/rock_face_03_nor_gl_4k.png", 7, GL_RGB);
 
-    Texture2D terrain_albedo("assets/textures/aerial_grass_rock_4k/aerial_grass_rock_diff_4k.png", 8);
-    Texture2D terrain_arm("assets/textures/aerial_grass_rock_4k/aerial_grass_rock_arm_4k.png", 9);
-    Texture2D terrain_normal("assets/textures/aerial_grass_rock_4k/aerial_grass_rock_nor_gl_4k.png", 10);
+    // Texture2D terrain_albedo("assets/textures/aerial_grass_rock_4k/aerial_grass_rock_diff_4k.png", 8);
+    // Texture2D terrain_arm("assets/textures/aerial_grass_rock_4k/aerial_grass_rock_arm_4k.png", 9);
+    // Texture2D terrain_normal("assets/textures/aerial_grass_rock_4k/aerial_grass_rock_nor_gl_4k.png", 10);
 
     // Shadow Maps
     /* GLuint depthFBO; */
@@ -227,32 +230,38 @@ int main() {
     waterTexture.Activate();
     waterFlowTexture.Activate();
     sedimentTexture.Activate();
+    // sedimentTmpTexture.Activate();
 
-    rock_face_albedo.Activate();
-    rock_face_arm.Activate();
-    rock_face_normal.Activate();
+    // rock_face_albedo.Activate();
+    // rock_face_arm.Activate();
+    // rock_face_normal.Activate();
 
-    terrain_albedo.Activate();
-    terrain_arm.Activate();
-    terrain_normal.Activate();
+    // terrain_albedo.Activate();
+    // terrain_arm.Activate();
+    // terrain_normal.Activate();
 
     // shader prep
-    noiseGenerator.useShader(textureSize / 32, textureSize / 32, 1);
+    noiseGenerator.use();
     noiseGenerator.set_int("albedoHeightSampler", 0);
     noiseGenerator.set_int("waterTextureSampler", 2);
     noiseGenerator.set_int("waterFlowSampler", 3);
     noiseGenerator.set_int("sedimentSampler", 4);
+    // generate the initial terrain
+    noiseGenerator.set_int("octaves", int(perlinOctaves));
+    noiseGenerator.set_float("sFreq", perlinFrequency);
+    noiseGenerator.dispatch(textureSize / 32, textureSize / 32, 1);
+    noiseGenerator.wait();
 
-    terrainShader.useShader(textureSize / 32, textureSize / 32, 1);
+    terrainShader.use();
     terrainShader.set_int("tTextureSize", textureSize);
     terrainShader.set_int("albedoHeightSampler", 0);
     terrainShader.set_int("normalSampler", 1);
 
-    erosionSource.useShader(waterTextureSize/ 32, waterTextureSize/ 32, 1);
+    erosionSource.use();
     erosionSource.set_int("waterTextureSampler", 2);
     erosionSource.set_float("timeStep", erosionTimeStep);
 
-    erosionFlow.useShader(waterTextureSize/ 32, waterTextureSize/ 32, 1);
+    erosionFlow.use();
     erosionFlow.set_int("tTextureSize", textureSize);
     erosionFlow.set_int("wTextureSize", waterTextureSize);
     erosionFlow.set_int("albedoHeightSampler", 0);
@@ -260,14 +269,13 @@ int main() {
     erosionFlow.set_int("waterFlowSampler", 3);
     erosionFlow.set_float("timeStep", erosionTimeStep);
 
-    erosionFlowVelocityField.useShader(waterTextureSize/ 32, waterTextureSize/ 32, 1);
+    erosionFlowVelocityField.use();
     erosionFlowVelocityField.set_int("wTextureSize", waterTextureSize);
     erosionFlowVelocityField.set_int("waterTextureSampler", 2);
     erosionFlowVelocityField.set_int("waterFlowSampler", 3);
     erosionFlowVelocityField.set_float("timeStep", erosionTimeStep);
-    erosionFlowVelocityField.wait();
 
-    erosionDeposition.useShader(waterTextureSize/ 32, waterTextureSize/ 32, 1);
+    erosionDeposition.use();
     erosionDeposition.set_int("tTextureSize", textureSize);
     erosionDeposition.set_int("wTextureSize", waterTextureSize);
     erosionDeposition.set_float("tScalingF", tScalingF);
@@ -278,16 +286,19 @@ int main() {
     erosionDeposition.set_int("sedimentSampler", 4);
     erosionDeposition.set_float("timeStep", erosionTimeStep);
 
-    erosionDeposition.set_float("K_C", 1.0);
-    erosionDeposition.set_float("ALPHA_MIN", 0.4);
-    erosionDeposition.set_float("K_DMAX", 1.0);
-    erosionDeposition.set_float("K_S", 0.05);
-    erosionDeposition.set_float("K_D", 0.01);
+    erosionDeposition.set_float("K_C", 0.0001);
+    erosionDeposition.set_float("ALPHA_MIN", 0.05);
+    erosionDeposition.set_float("K_DMAX", 0.01);
+    erosionDeposition.set_float("K_S", 1.0);
+    erosionDeposition.set_float("K_D", 1.0);
     erosionDeposition.set_float("K_H", 0.01);
     erosionDeposition.set_float("K_H_MIN", 0.1);
 
+    erosionSlippage.use();
+    erosionSlippage.set_int("tTextureSize", textureSize);
+    erosionSlippage.set_float("maxSlope", 1.2); // tan of the talus angle, about 50 degrees
 
-    erosionTransport.useShader(waterTextureSize/ 32, waterTextureSize/ 32, 1);
+    erosionTransport.use();
     erosionTransport.set_int("tTextureSize", textureSize);
     erosionTransport.set_int("wTextureSize", waterTextureSize);
     erosionTransport.set_int("waterTextureSampler", 2);
@@ -295,10 +306,10 @@ int main() {
     erosionTransport.set_int("sedimentSampler", 4);
     erosionTransport.set_float("timeStep", erosionTimeStep);
 
-    erosionEvaporation.useShader(waterTextureSize/ 32, waterTextureSize/ 32, 1);
+    erosionEvaporation.use();
     erosionEvaporation.set_int("waterTextureSampler", 2);
     erosionEvaporation.set_float("timeStep", erosionTimeStep);
-    erosionEvaporation.set_float("evaporationConst", 0.01);
+    erosionEvaporation.set_float("evaporationConst", 0.2);
 
     mainShader.useShader();
     mainShader.set_int("tTextureSize", textureSize);
@@ -307,12 +318,12 @@ int main() {
     mainShader.set_int("waterTextureSampler", 2);
     mainShader.set_int("waterFlowSampler", 3);
     mainShader.set_int("sedimentSampler", 4);
-    mainShader.set_int("rock_face_albedo_s", 5);
-    mainShader.set_int("rock_face_arm_s", 6);
-    mainShader.set_int("rock_face_normal_s", 7);
-    mainShader.set_int("terrain_albedo_s", 8);
-    mainShader.set_int("terrain_arm_s", 9);
-    mainShader.set_int("terrain_normal_s", 10);
+    // mainShader.set_int("rock_face_albedo_s", 5);
+    // mainShader.set_int("rock_face_arm_s", 6);
+    // mainShader.set_int("rock_face_normal_s", 7);
+    // mainShader.set_int("terrain_albedo_s", 8);
+    // mainShader.set_int("terrain_arm_s", 9);
+    // mainShader.set_int("terrain_normal_s", 10);
 
     waterDrawShader.useShader();
     waterDrawShader.set_int("albedoHeightSampler", 0);
@@ -414,13 +425,13 @@ int main() {
         waterFlowTexture.Activate();
         sedimentTexture.Activate();
 
-        rock_face_albedo.Activate();
-        rock_face_arm.Activate();
-        rock_face_normal.Activate();
+        // rock_face_albedo.Activate();
+        // rock_face_arm.Activate();
+        // rock_face_normal.Activate();
 
-        terrain_albedo.Activate();
-        terrain_arm.Activate();
-        terrain_normal.Activate();
+        // terrain_albedo.Activate();
+        // terrain_arm.Activate();
+        // terrain_normal.Activate();
 
         // Compute the MVP matrix from the light's point of view
         /* glm::mat4 depthProjectionMatrix = glm::ortho<float>(-10,10,-10,10,-10,20); */
@@ -429,42 +440,46 @@ int main() {
         /* glm::mat4 depthMVP = depthProjectionMatrix * depthViewMatrix * depthModelMatrix; */
 
         if (reloadTerrain) {
-            noiseGenerator.useShader(textureSize / 32, textureSize / 32, 1);
+            noiseGenerator.use();
             noiseGenerator.set_int("octaves", int(perlinOctaves));
             noiseGenerator.set_float("sFreq", perlinFrequency);
+            noiseGenerator.dispatch(textureSize / 32, textureSize / 32, 1);
             noiseGenerator.wait();
         }
 
-        terrainShader.useShader(textureSize / 32, textureSize / 32, 1);
+        terrainShader.use();
         terrainShader.set_float("waterLevel", waterLevel);
         terrainShader.set_float("sandLevel", sandLevel);
         terrainShader.set_float("grassLevel", grassLevel);
         terrainShader.set_vec3("sunPosition", glm::vec3(_sun[0], _sun[1], _sun[2]));
+        terrainShader.dispatch(textureSize / 32, textureSize / 32, 1);
         terrainShader.wait();
 
         if (addWater) {
-            erosionSource.useShader(waterTextureSize/ 32, waterTextureSize/ 32, 1);
+            erosionSource.dispatch(waterTextureSize/ 32, waterTextureSize/ 32, 1);
             erosionSource.wait();
         }
-        else {
-            /* https://inria.hal.science/inria-00402079/document */
-            /* https://harald.ist.org/paste/erosion.pdf */
-            // erosion process
-            erosionFlow.useShader(waterTextureSize/ 32, waterTextureSize/ 32, 1);
-            erosionFlow.wait();
 
-            erosionFlowVelocityField.useShader(waterTextureSize/ 32, waterTextureSize/ 32, 1);
-            erosionFlowVelocityField.wait();
+        /* https://inria.hal.science/inria-00402079/document */
+        /* https://harald.ist.org/paste/erosion.pdf */
+        // erosion process
+        erosionFlow.dispatch(waterTextureSize/ 32, waterTextureSize/ 32, 1);
+        erosionFlow.wait();
 
-            erosionDeposition.useShader(waterTextureSize/ 32, waterTextureSize/ 32, 1);
-            erosionDeposition.wait();
+        erosionFlowVelocityField.dispatch(waterTextureSize/ 32, waterTextureSize/ 32, 1);
+        erosionFlowVelocityField.wait();
 
-            erosionTransport.useShader(waterTextureSize/ 32, waterTextureSize/ 32, 1);
-            erosionTransport.wait();
+        erosionDeposition.dispatch(waterTextureSize/ 32, waterTextureSize/ 32, 1);
+        erosionDeposition.wait();
 
-            erosionEvaporation.useShader(waterTextureSize/ 32, waterTextureSize/ 32, 1);
-            erosionEvaporation.wait();
-        }
+        erosionSlippage.dispatch(textureSize / 32, textureSize / 32, 1);
+        erosionSlippage.wait();
+
+        erosionTransport.dispatch(waterTextureSize/ 32, waterTextureSize/ 32, 1);
+        erosionTransport.wait();
+
+        erosionEvaporation.dispatch(waterTextureSize/ 32, waterTextureSize/ 32, 1);
+        erosionEvaporation.wait();
 
         // terrain generation
         mainShader.useShader();

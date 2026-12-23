@@ -200,10 +200,15 @@ bool Compute::checkShaderCode(GLuint shader, const std::string & shaderPath)
     return true;
 }
 
-void Compute::useShader(GLuint workGroup_X, GLuint workGroup_Y, GLuint workGroup_Z)
+void Compute::dispatch(GLuint workGroup_X, GLuint workGroup_Y, GLuint workGroup_Z)
 {
     glUseProgram(program_ID);
     glDispatchCompute(workGroup_X, workGroup_Y, workGroup_Z);
+}
+
+void Compute::use()
+{
+    glUseProgram(program_ID);
 }
 
 void Compute::wait()

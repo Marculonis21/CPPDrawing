@@ -2,11 +2,13 @@
 
 layout(local_size_x = 32, local_size_y = 32, local_size_z = 1) in;
 
-layout(rgba32f, binding = 0) uniform image2D albedoHeightSampler;
+layout(rgba32f, binding = 0) readonly uniform image2D albedoHeightSampler;
 layout(rgba32f, binding = 1) uniform image2D normalSampler;
 layout(rgba32f, binding = 2) uniform image2D waterTextureSampler;
 layout(rgba32f, binding = 3) uniform image2D waterFlowSampler;
-layout(rgba32f, binding = 4) uniform image2D sedimentSampler;
+layout(rgba32f, binding = 4) readonly uniform image2D sedimentSampler;
+layout(rgba32f, binding = 5) writeonly uniform image2D sedimentTmpSampler;
+layout(rgba32f, binding = 6) writeonly uniform image2D heightTmpSampler; // read by slippage
 
 uniform int tTextureSize;
 uniform int wTextureSize;
@@ -28,9 +30,13 @@ float l_max(float val) {
 }
 
 float local_tilt(vec2 coords) {
-    vec3 tNormal = imageLoad(normalSampler, ivec2(coords)).rgb;
-    //return acos(dot(tNormal, vec3(0,1,0))); // local tilt
-    return dot(tNormal, vec3(0,1,0)); // local tilt
+    // vec3 tNormal = imageLoad(normalSampler, ivec2(coords)).rgb;
+    // //return acos(dot(tNormal, vec3(0,1,0))); // local tilt
+    // // return dot(tNormal, vec3(0,1,0)); // local tilt
+    // return sqrt(max(0.0, 1.0 - tNormal.y*tNormal.y));
+
+    // using slope
+    return imageLoad(normalSampler, ivec2(coords)).w;
 }
 
 void main()
@@ -49,7 +55,11 @@ void main()
     float wHeightOld = waterTexture.z;
     float wHeight = waterTexture.w;
 
-    if(wHeight <= 0) return;
+    if(wHeight <= 0) {
+        imageStore(sedimentTmpSampler, ivec2(coords), sedimentTexture);
+        imageStore(heightTmpSampler, ivec2(coords), albedoHeight);
+        return;
+    }
 
     float sedAmount = sedimentTexture.w;
     float hardnesCoef = sedimentTexture.x;
@@ -74,7 +84,7 @@ void main()
     }
     else {
         float diff = (sedAmount - transportCap);
-        float depositedSoil = clamp(K_D*diff, 0.0, wHeight)*timeStep; // ensures positive water height
+        float depositedSoil = min(K_D*diff*timeStep, wHeight); // ensures positive water height
         //float depositedSoil = max(K_D*diff*timeStep, 0.0); // ensures positive water height
 
         tHeight = tHeight + depositedSoil;
@@ -85,7 +95,7 @@ void main()
     hardnesCoef = max(K_H_MIN, hardnesCoef - timeStep * K_H * K_S * (sedAmountOld - transportCap));
 
     // WARN: NOT DONE CHECK WHAT NEEDS TO BE UPDATED
-    imageStore(albedoHeightSampler, ivec2(coords), vec4(albedoHeight.rgb, tHeight));
+    imageStore(heightTmpSampler, ivec2(coords), vec4(albedoHeight.rgb, tHeight));
     imageStore(waterTextureSampler, ivec2(coords), vec4(wVel.xy, wHeightOld, wHeight));
-    imageStore(sedimentSampler, ivec2(coords), vec4(hardnesCoef,0,0,sedAmount));
+    imageStore(sedimentTmpSampler, ivec2(coords), vec4(hardnesCoef,0,0,sedAmount));
 }
