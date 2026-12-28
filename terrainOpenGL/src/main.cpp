@@ -217,8 +217,11 @@ int main() {
 	ImGui_ImplOpenGL3_Init("#version 450");
 
 	bool wireframe = false;
+	bool showFlow = false;
 	bool showMouse = false;
 	bool spacePressed = false;
+	bool wireframePressed = false;
+	bool showFlowPressed = false;
 	bool reloadWanted = true;
 
 	bool enterPressed = false;
@@ -376,6 +379,7 @@ int main() {
 		ImGui::Text("Rendering");
 		ImGui::Text("%s", fpsText.data());
 		ImGui::Checkbox("Wireframe", &wireframe);
+		ImGui::Checkbox("Show water flow", &showFlow);
 
 		ImGui::Text("Perlin");
 		ImGui::Text("frequency");
@@ -418,9 +422,20 @@ int main() {
 		}
 
 		if (glfwGetKey(window, GLFW_KEY_F1) == GLFW_PRESS)
-			wireframe = false;
+			wireframePressed = true;
+		if (wireframePressed &&
+			glfwGetKey(window, GLFW_KEY_F1) == GLFW_RELEASE) {
+			wireframePressed = false;
+			wireframe = !wireframe;
+		}
+
 		if (glfwGetKey(window, GLFW_KEY_F2) == GLFW_PRESS)
-			wireframe = true;
+			showFlowPressed = true;
+		if (showFlowPressed &&
+			glfwGetKey(window, GLFW_KEY_F2) == GLFW_RELEASE) {
+			showFlowPressed = false;
+			showFlow = !showFlow;
+		}
 
 		glfwSetInputMode(window, GLFW_CURSOR,
 						 showMouse ? GLFW_CURSOR_NORMAL : GLFW_CURSOR_DISABLED);
@@ -524,6 +539,7 @@ int main() {
 		waterDrawShader.use();
 		waterDrawShader.set_mat4("MVP", MVP);
 		waterDrawShader.set_vec3("cameraPos", position);
+		waterDrawShader.set_int("showFlow", showFlow);
 		waterDrawShader.set_vec3("sunPosition",
 								 glm::vec3(_sun[0], _sun[1], _sun[2]));
 

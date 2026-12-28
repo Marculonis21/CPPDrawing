@@ -14,6 +14,7 @@ layout(binding = 4) uniform sampler2D sedimentSampler;
 
 uniform vec3 cameraPos;
 uniform vec3 sunPosition;
+uniform bool showFlow;
 
 const float sizeOfMesh = 8.0;
 const float HEIGHTMULT = 1.0;
@@ -110,52 +111,35 @@ vec4 get_reflection(vec3 startPos, vec3 dir)
 
 vec3 get_normal(vec2 uv)
 {
-    // amount of quad * tess factor
-    const float step = 1.0/640.0;
-    vec3 vertex = vec3(uv.x, 0, uv.y);
-    vec3 UP    = vec3(uv.x, 0, uv.y+step);
-    vec3 RIGHT = vec3(uv.x+step, 0, uv.y);
-
-    vertex.y = get_height(vertex.xz);
-    UP.y =     get_height(UP.xz);
-    RIGHT.y =  get_height(RIGHT.xz);
-
-    return -normalize(cross(RIGHT-vertex,UP-vertex));
+    const float e = 1.0/2048.0;
+    float dx = get_height(uv + vec2(e, 0)) - get_height(uv - vec2(e, 0));
+    float dz = get_height(uv + vec2(0, e)) - get_height(uv - vec2(0, e));
+    return normalize(vec3(-dx, 2.0*e*sizeOfMesh, -dz));
 }
 
 void main(){
-    vec3 pos = vec3(POS.x/sizeOfMesh, POS.y, POS.z/sizeOfMesh);
-
-    /* vec3 camDir = normalize(POS-cameraPos); */
-    /* vec3 camReflect = reflect(camDir,NORMAL); */
-
-    /* camReflect.y *= 5; */
-    /* camReflect = normalize(camReflect); */
-
-    /* color = get_reflection(POS, camReflect); */
-
-    //float depth = get_depth(POS, normalize(POS-cameraPos));
-
-    //depth = exp(depth*2);
-    //color = vec4(0.2,0.2,0.5,depth/2);
-    //vec3 normal = get_normal(POS.xz/sizeOfMesh);
-    //color *= max(dot(normal, normalize(sunPosition - pos)), 0.75);
-
-    color = vec4(texture(waterFlowSampler, UV).rgb, 1);
-    
     float depth = get_depth(UV);
-    if (depth < 0.001) {
-        color = vec4(1,0,0,1);
-        color.a = min(depth*1000, 0);
+    if (depth < 0.0003) discard;
+
+    if (showFlow) { // debug view
+        color = vec4(texture(waterFlowSampler, UV).rgb, 1);
+        return;
     }
-    //vec2 waterVel = texture(waterTextureSampler, UV).xy;
-    //color = vec4(waterVel, 0, 1);
 
-    //float sed = texture(sedimentSampler, UV).w*10; 
-    //color = sed > 0.01 ? vec4(1,0,0, 1) : vec4(0,1,0,1);
-    //color = vec4(sed,sed,sed,1);
-    /* color = vec4(NORMAL,1); */
+    vec3 N = get_normal(UV);
+    vec3 V = normalize(cameraPos - POS);
+    vec3 L = normalize(sunPosition);
 
-    /* color.a = clamp(1-dot(-camDir,NORMAL),0,1); */
-    /* color = get_shadows(color, POS, _sun); */
+    // deeper water is darker and less see-through
+    float thickness = 1.0 - exp(-depth*60.0);
+    vec3 water = mix(vec3(0.25, 0.55, 0.60), vec3(0.05, 0.20, 0.32), thickness);
+
+    // more sky reflection at flat viewing angles
+    float fresnel = 0.02 + 0.98*pow(1.0 - max(dot(N, V), 0.0), 5.0);
+    water = mix(water, vec3(0.60, 0.70, 0.80), fresnel);
+
+    float glint = pow(max(dot(N, normalize(V + L)), 0.0), 200.0);
+
+    float edge = smoothstep(0.0003, 0.002, depth); // fades out at the shore
+    color = vec4(water + glint, max(max(thickness, fresnel), glint)*edge);
 }
