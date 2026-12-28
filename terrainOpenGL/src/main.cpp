@@ -98,8 +98,9 @@ int main() {
 	// create shaders
 	Shader mainShader({
 		{"assets/shaders/TransformVertexShader.glsl", GL_VERTEX_SHADER},
+		{"assets/shaders/sand_fragment.glsl", GL_FRAGMENT_SHADER},
 		// {"assets/shaders/TextureFragmentShader.glsl", GL_FRAGMENT_SHADER},
-		{"assets/shaders/greybox_fragment.glsl", GL_FRAGMENT_SHADER},
+		// {"assets/shaders/greybox_fragment.glsl", GL_FRAGMENT_SHADER},
 		{"assets/shaders/tesc.glsl", GL_TESS_CONTROL_SHADER},
 		{"assets/shaders/tese.glsl", GL_TESS_EVALUATION_SHADER},
 	});
@@ -167,21 +168,19 @@ int main() {
 	Texture2D heightTmpTexture(textureSize, textureSize, 6, GL_RGBA32F);
 
 	// Load textures
-	// Texture2D
-	// rock_face_albedo("assets/textures/rock_face_03_4k/rock_face_03_diff_4k.png",
-	// 5, GL_RGB); Texture2D
-	// rock_face_arm("assets/textures/rock_face_03_4k/rock_face_03_arm_4k.png",
-	// 6, GL_RGB); Texture2D
-	// rock_face_normal("assets/textures/rock_face_03_4k/rock_face_03_nor_gl_4k.png",
-	// 7, GL_RGB);
+	// Texture2D rock_face_albedo(
+	// 	"assets/textures/rock_face_03_4k/rock_face_03_diff_4k.png", 5, GL_RGB);
+	// Texture2D rock_face_arm(
+	// 	"assets/textures/rock_face_03_4k/rock_face_03_arm_4k.png", 6, GL_RGB);
+	// Texture2D rock_face_normal(
+	// 	"assets/textures/rock_face_03_4k/rock_face_03_nor_gl_4k.png", 7, GL_RGB);
 
-	// Texture2D
-	// terrain_albedo("assets/textures/aerial_grass_rock_4k/aerial_grass_rock_diff_4k.png",
-	// 8); Texture2D
-	// terrain_arm("assets/textures/aerial_grass_rock_4k/aerial_grass_rock_arm_4k.png",
-	// 9); Texture2D
-	// terrain_normal("assets/textures/aerial_grass_rock_4k/aerial_grass_rock_nor_gl_4k.png",
-	// 10);
+	// Texture2D terrain_albedo(
+	// 	"assets/textures/aerial_grass_rock_4k/aerial_grass_rock_diff_4k.png", 8);
+	// Texture2D terrain_arm(
+	// 	"assets/textures/aerial_grass_rock_4k/aerial_grass_rock_arm_4k.png", 9);
+	// Texture2D terrain_normal(
+	// 	"assets/textures/aerial_grass_rock_4k/aerial_grass_rock_nor_gl_4k.png", 10);
 
 	// Shadow Maps
 	/* GLuint depthFBO; */
@@ -234,12 +233,12 @@ int main() {
 	int nbFrames = 0;
 
 	float _sun[3];
-	glm::vec3 sunPosition(1, 1, 8);
+	glm::vec3 sunPosition(1.7, 3.8, -7.9);
 	_sun[0] = sunPosition.x;
 	_sun[1] = sunPosition.y;
 	_sun[2] = sunPosition.z;
 
-	float steep = 0.5;
+	float steep = 0.15;
 
 	// shader prep textures
 	albedoHeightTexture.Activate();

@@ -1,3 +1,5 @@
+#include <iostream>
+
 // Include GLFW
 #include <GLFW/glfw3.h>
 
@@ -19,14 +21,23 @@ glm::mat4 getProjectionMatrix(){
 }
 
 
-// Initial position : on +Z
-glm::vec3 position = glm::vec3( -3, 7, 8 ); 
-// Initial horizontal angle : toward -Z
-float horizontalAngle = 2.0f;
-// Initial vertical angle : none
-float verticalAngle = -.8f;
+struct CameraView {
+	glm::vec3 position;
+	float horizontalAngle;
+	float verticalAngle;
+};
+
+int viewIndex = 0;
+const CameraView savedViews[] = {
+	{glm::vec3(-3, 7, 8), 2.0, -0.8},
+	{glm::vec3(4.24276, 1.85056, 1.6566), 1.02, -0.42}
+};
+
+glm::vec3 position = savedViews[viewIndex].position;
+float horizontalAngle = savedViews[viewIndex].horizontalAngle;
+float verticalAngle = savedViews[viewIndex].verticalAngle;
 // Initial Field of View
-float initialFoV = 45.0f;
+float fov = 45.0f;
 
 const float base_speed = 1.0f; // 3 units / second
 const float mouseSpeed = 0.005f;
@@ -52,6 +63,24 @@ void computeMatricesFromInputs(GLFWwindow* window, int screen_width, int screen_
 	// Compute new orientation
 	horizontalAngle += mouseSpeed * float(screen_width/2 - xpos );
 	verticalAngle   += mouseSpeed * float(screen_height/2 - ypos );
+
+	static bool pPressed = false, lPressed = false;
+
+	bool p = glfwGetKey( window, GLFW_KEY_P ) == GLFW_PRESS;
+	if (p && !pPressed){
+		std::cout << "{glm::vec3(" << position.x << ", " << position.y << ", " << position.z << "), "
+		          << horizontalAngle << ", " << verticalAngle << "}," << std::endl;
+	}
+	pPressed = p;
+
+	bool l = glfwGetKey( window, GLFW_KEY_L ) == GLFW_PRESS;
+	if (l && !lPressed){
+		viewIndex = (viewIndex + 1) % (sizeof(savedViews) / sizeof(savedViews[0]));
+		position = savedViews[viewIndex].position;
+		horizontalAngle = savedViews[viewIndex].horizontalAngle;
+		verticalAngle = savedViews[viewIndex].verticalAngle;
+	}
+	lPressed = l;
 
 	// Direction : Spherical coordinates to Cartesian coordinates conversion
 	glm::vec3 direction(
@@ -104,10 +133,8 @@ void computeMatricesFromInputs(GLFWwindow* window, int screen_width, int screen_
 		position -= up * deltaTime * speed;
 	}
 
-	float FoV = initialFoV;// - 5 * glfwGetMouseWheel(); // Now GLFW 3 requires setting up a callback for this. It's a bit too complicated for this beginner's tutorial, so it's disabled instead.
-
-	// Projection matrix : 45° Field of View, 4:3 ratio, display range : 0.1 unit <-> 100 units
-	ProjectionMatrix = glm::perspective(glm::radians(FoV), float(screen_width) / float(screen_height), 0.01f, 100.0f);
+	// Projection matrix : 45 Field of View, 4:3 ratio, display range : 0.1 unit <-> 100 units
+	ProjectionMatrix = glm::perspective(glm::radians(fov), float(screen_width) / float(screen_height), 0.01f, 100.0f);
 	// Camera matrix
 	ViewMatrix       = glm::lookAt(
 								position,           // Camera is here

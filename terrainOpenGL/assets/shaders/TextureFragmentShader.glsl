@@ -134,14 +134,14 @@ void main() {
     float rock_ao        = texture(rock_face_arm_s   , UV*UV_SCALE).r;
     float rock_roughness = texture(rock_face_arm_s   , UV*UV_SCALE).g;
     float rock_metallic  = texture(rock_face_arm_s   , UV*UV_SCALE).b;
-    vec3 rock_normal     = texture(rock_face_normal_s, UV*UV_SCALE).rbg; //switching rgb to rbg because I take y as up and normals usually take z as up (gl vs dx norms)
+    vec3 rock_normal     = texture(rock_face_normal_s, UV*UV_SCALE).rgb; // TBN maps z (blue) onto the terrain normal
     rock_normal = rock_normal * 2.0 - 1.0;
                                                      
     vec3 terrain_albedo     = pow(texture(terrain_albedo_s, UV*UV_SCALE).rgb, vec3(2.2));
     float terrain_ao        = texture(terrain_arm_s   , UV*UV_SCALE).r;
     float terrain_roughness = texture(terrain_arm_s   , UV*UV_SCALE).g;
     float terrain_metallic  = texture(terrain_arm_s   , UV*UV_SCALE).b;
-    vec3 terrain_normal     = texture(terrain_normal_s, UV*UV_SCALE).rbg;
+    vec3 terrain_normal     = texture(terrain_normal_s, UV*UV_SCALE).rgb;
     terrain_normal = terrain_normal * 2.0 - 1.0;
 
     // for proper normals we need normal mapping (tangent space calc - todo later)
@@ -150,27 +150,24 @@ void main() {
 
     float grassW = get_grassW(NORMAL);
     albedo = mix(terrain_albedo, rock_albedo, grassW);
-    normal = normalize(mix(NORMAL+terrain_normal_ws, NORMAL+rock_normal_ws, grassW));
+    normal = normalize(mix(terrain_normal_ws, rock_normal_ws, grassW));
     metallic = mix(terrain_metallic, rock_metallic, grassW);
     roughness = mix(terrain_roughness, rock_roughness, grassW);
     ao = mix(terrain_ao, rock_ao, grassW);
 
     vec3 N = normalize(normal);
-    vec3 V = normalize(cameraPos - pos);
+    vec3 V = normalize(cameraPos - POS);
 
     vec3 L = normalize(sunPosition);
     vec3 H = normalize(V + L);
 
-    vec3 wi = normalize(sunPosition - pos);
-    float cosTheta    = max(dot(N, wi), 0.0);
-
-    vec3 lightColor = vec3(1, 0.949, 0.906)*5;
+    vec3 lightColor = vec3(1, 0.949, 0.906)*3;
 
     float distance    = length(sunPosition - pos);
     float attenuation = 1;
     //float attenuation = 1.0 / (distance * distance);
 
-    vec3 radiance = lightColor * attenuation * cosTheta;
+    vec3 radiance = lightColor * attenuation;
 
     float NDF = GGX_Distribution(N, H, roughness);
     float G = GeometrySmith(N, V, L, roughness);
