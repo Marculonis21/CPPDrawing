@@ -1,20 +1,29 @@
 #include "shader.hpp"
 #include <stdexcept>
 
-Shader::Shader()
+static void checkProgramLink(GLuint program)
 {
-    this->program_ID = glCreateProgram();
+    int success;
+    glGetProgramiv(program, GL_LINK_STATUS, &success);
+    if (!success)
+    {
+        char error_message[512];
+
+        glGetProgramInfoLog(program, 512, nullptr, error_message);
+        std::cout << "Error linking program: " << error_message << "\n";
+        throw std::invalid_argument("Shader program failed to link");
+    }
 }
 
-Shader::~Shader()
+ShaderProgram::~ShaderProgram()
 {
-    for (int i = 0; i < shaders.size(); ++i) {
-        glDeleteShader(shaders[i]);
+    for (GLuint shader : shaders) {
+        glDeleteShader(shader);
     }
     glDeleteProgram(program_ID);
 }
 
-bool Shader::checkShaderCode(GLuint shader, const std::string & shaderPath)
+bool ShaderProgram::checkShaderCode(GLuint shader, const std::string & shaderPath)
 {
     int success;
     glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
@@ -30,12 +39,8 @@ bool Shader::checkShaderCode(GLuint shader, const std::string & shaderPath)
     return true;
 }
 
-void Shader::addShader(const char *shaderPath, GLenum shaderType)
+void ShaderProgram::addShader(const char *shaderPath, GLenum shaderType)
 {
-    if (linked) {
-        throw std::invalid_argument("Adding to shader after linking not possible!");
-    }
-
     std::string shaderCode = readShaderFile(shaderPath);
     const GLchar *code[1] {shaderCode.c_str()}; 
 
@@ -52,23 +57,18 @@ void Shader::addShader(const char *shaderPath, GLenum shaderType)
     shaders.push_back(shader);
 }
 
-void Shader::linkProgram()
+void ShaderProgram::linkProgram()
 {
-    linked = true;
-
     glLinkProgram(program_ID);
+    checkProgramLink(program_ID);
 }
 
-void Shader::useShader()
+void ShaderProgram::use()
 {
-    if (!linked) {
-        throw std::invalid_argument("Shader not linked before use");
-    }
-
     glUseProgram(program_ID);
 }
 
-std::string Shader::readShaderFile(const char * file_path)
+std::string ShaderProgram::readShaderFile(const char * file_path)
 {
     std::string code;
     std::ifstream shader_file(file_path, std::ios::in);
@@ -89,115 +89,47 @@ std::string Shader::readShaderFile(const char * file_path)
     return code;
 }
 
-void Shader::addShader(unsigned int program, const char * shader_path, GLenum shader_type)
-{
-    std::string shader_string = readShaderFile(shader_path);
- 
-    const GLchar *code[1];
-    code[0] = shader_string.c_str();
- 
-    GLint code_length[1];
-    code_length[0] = strlen(shader_string.c_str());
- 
-    unsigned int shader;
-    int success;
-    char error_message[512];
- 
-    shader = glCreateShader(shader_type);
-    glShaderSource(shader, 1, code, code_length);
-    glCompileShader(shader);
- 
-    glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
-    if (!success)
-    {
-        glGetShaderInfoLog(shader, 512, nullptr, error_message);
-        std::cout << "Error compiling shader: " << error_message << "\n";
-        std::cout << "Shader location: " << shader_path << "\n";
-    }
- 
-    glAttachShader(program, shader);
-}
-
-void Shader::set_int(const std::string & name, int value) const
+void ShaderProgram::set_int(const std::string & name, int value) const
 {
     glUniform1i(glGetUniformLocation(program_ID, name.c_str()), value);
 }
 
-void Shader::set_float(const std::string & name, float value) const
+void ShaderProgram::set_float(const std::string & name, float value) const
 {
     glUniform1f(glGetUniformLocation(program_ID, name.c_str()), value);
 }
 
-void Shader::set_vec3(const std::string & name, glm::vec3 vec) const
+void ShaderProgram::set_vec3(const std::string & name, glm::vec3 vec) const
 {
     glUniform3f(glGetUniformLocation(program_ID, name.c_str()), vec.x, vec.y, vec.z);
 }
 
-void Shader::set_vec4(const std::string & name, glm::vec4 vec) const
+void ShaderProgram::set_vec4(const std::string & name, glm::vec4 vec) const
 {
     glUniform4f(glGetUniformLocation(program_ID, name.c_str()), vec.x, vec.y, vec.z, vec.w);
 }
 
-void Shader::set_mat4(const std::string & name, glm::mat4 mat) const
+void ShaderProgram::set_mat4(const std::string & name, glm::mat4 mat) const
 {
     glUniformMatrix4fv(glGetUniformLocation(program_ID, name.c_str()), 1, GL_FALSE, &mat[0][0]);
+}
+
+Shader::Shader(const std::vector<std::pair<const char *, GLenum>> & stages)
+{
+    this->program_ID = glCreateProgram();
+
+    for (const auto & [path, type] : stages) {
+        addShader(path, type);
+    }
+    linkProgram();
 }
 
 Compute::Compute(const char * compute_shader_path)
 {
     this->program_ID = glCreateProgram();
 
-    std::string shaderCode = readShaderFile(compute_shader_path);
-    const GLchar *code[1] {shaderCode.c_str()}; 
-
-    GLuint shader = glCreateShader(GL_COMPUTE_SHADER);
-    glShaderSource(shader, 1, code, NULL);
-    glCompileShader(shader);
-
-    if (!checkShaderCode(shader, compute_shader_path)) 
-    {
-        throw std::invalid_argument("Encountered incorrect shader code");
-    }
-
-    glAttachShader(program_ID, shader);
-    glLinkProgram(program_ID);
-}
-
-std::string Compute::readShaderFile(const char * file_path)
-{
-    std::string code;
-    std::ifstream shader_file(file_path, std::ios::in);
- 
-    if (!shader_file)
-    {
-        std::cout << "Failed to open shader file: " << file_path << "\n";
-        return "";
-    }
- 
-    std::string line = "";
-    while (std::getline(shader_file, line))
-    {
-        code.append(line + '\n');
-    }
-         
-    shader_file.close();
-    return code;
-}
-
-bool Compute::checkShaderCode(GLuint shader, const std::string & shaderPath)
-{
-    int success;
-    glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
-    if (!success)
-    {
-        char error_message[512];
-
-        glGetShaderInfoLog(shader, 512, nullptr, error_message);
-        std::cout << "Error compiling shader: " << error_message << "\n";
-        std::cout << "Shader location: " << shaderPath << "\n";
-        return false;
-    }
-    return true;
+    addShader(compute_shader_path, GL_COMPUTE_SHADER);
+    linkProgram();
 }
 
 void Compute::dispatch(GLuint workGroup_X, GLuint workGroup_Y, GLuint workGroup_Z)
@@ -206,46 +138,7 @@ void Compute::dispatch(GLuint workGroup_X, GLuint workGroup_Y, GLuint workGroup_
     glDispatchCompute(workGroup_X, workGroup_Y, workGroup_Z);
 }
 
-void Compute::use()
-{
-    glUseProgram(program_ID);
-}
-
 void Compute::wait()
 {
     glMemoryBarrier(GL_ALL_BARRIER_BITS);
-}
-
-Compute::~Compute()
-{
-    if (program_ID != 0)
-    {
-        glDeleteProgram(program_ID);
-        program_ID = 0;
-    }
-}
-
-void Compute::set_int(const std::string & name, int value) const
-{
-    glUniform1i(glGetUniformLocation(program_ID, name.c_str()), value);
-}
-
-void Compute::set_float(const std::string & name, float value) const
-{
-    glUniform1f(glGetUniformLocation(program_ID, name.c_str()), value);
-}
-
-void Compute::set_vec3(const std::string & name, glm::vec3 vec) const
-{
-    glUniform3f(glGetUniformLocation(program_ID, name.c_str()), vec.x, vec.y, vec.z);
-}
-
-void Compute::set_vec4(const std::string & name, glm::vec4 vec) const
-{
-    glUniform4f(glGetUniformLocation(program_ID, name.c_str()), vec.x, vec.y, vec.z, vec.w);
-}
-
-void Compute::set_mat4(const std::string & name, glm::mat4 mat) const
-{
-    glUniformMatrix4fv(glGetUniformLocation(program_ID, name.c_str()), 1, GL_FALSE, &mat[0][0]);
 }

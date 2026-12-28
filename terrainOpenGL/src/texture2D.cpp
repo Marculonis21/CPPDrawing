@@ -43,7 +43,7 @@ Texture2D::Texture2D(const std::string &path, GLuint slot, GLenum pixelFormat) {
 
     this->width = _width;
     this->height = _height;
-    this->format = GL_RGBA32F;
+    this->format = GL_RGBA8;
     this->bindSlot = slot;
 
     GLuint levels = static_cast<GLuint>(std::floor(std::log2(std::max(width, height)))) + 1;
@@ -55,9 +55,6 @@ Texture2D::Texture2D(const std::string &path, GLuint slot, GLenum pixelFormat) {
     glTextureParameteri(textureID, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTextureParameteri(textureID, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTextureParameteri(textureID, GL_TEXTURE_WRAP_T, GL_REPEAT);
-
-
-    glBindImageTexture(slot, textureID, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F);
 
     AddData(pixelFormat, GL_UNSIGNED_BYTE, data);
 

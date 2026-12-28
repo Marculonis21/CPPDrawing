@@ -5,6 +5,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <utility>
  
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
@@ -12,54 +13,46 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <vector>
  
-class Shader
+// shared by Shader and Compute
+class ShaderProgram
 {
 public:
     unsigned int program_ID;
-    Shader();
-    ~Shader();
+    ~ShaderProgram();
 
+    void use();
+
+    void set_int(const std::string & name, int value) const;
+    void set_float(const std::string & name, float value) const;
+    void set_vec3(const std::string & name, glm::vec3 vec) const;
+    void set_vec4(const std::string & name, glm::vec4 vec) const;
+    void set_mat4(const std::string & name, glm::mat4 mat) const;
+
+protected:
     void addShader(const char *shaderPath, GLenum shaderType);
     void linkProgram();
 
-    void useShader();
- 
-    void set_int(const std::string & name, int value) const;
-    void set_float(const std::string & name, float value) const;
-    void set_vec3(const std::string & name, glm::vec3 vec) const;
-    void set_vec4(const std::string & name, glm::vec4 vec) const;
-    void set_mat4(const std::string & name, glm::mat4 mat) const;
- 
 private:
     std::vector<GLuint> shaders;
 
-    bool linked=false;
-
     bool checkShaderCode(GLuint shader, const std::string & shaderPath);
     std::string readShaderFile(const char * file_path);
-    void addShader(unsigned int program, const char * shader_path, GLenum shader_type);
 };
 
-class Compute
+class Shader : public ShaderProgram
 {
 public:
-    unsigned int program_ID;
-    Compute(const char *compute_shader_path);
-    ~Compute();
- 
-    void dispatch(GLuint workGroup_X, GLuint workGroup_Y, GLuint workGroup_Z);
-    void use();
-    void wait();
+    // list of {path, shader type}
+    Shader(const std::vector<std::pair<const char *, GLenum>> & stages);
+};
 
-    void set_int(const std::string & name, int value) const;
-    void set_float(const std::string & name, float value) const;
-    void set_vec3(const std::string & name, glm::vec3 vec) const;
-    void set_vec4(const std::string & name, glm::vec4 vec) const;
-    void set_mat4(const std::string & name, glm::mat4 mat) const;
- 
-private:
-    bool checkShaderCode(GLuint shader, const std::string & shaderPath);
-    std::string readShaderFile(const char * file_path);
+class Compute : public ShaderProgram
+{
+public:
+    Compute(const char *compute_shader_path);
+
+    void dispatch(GLuint workGroup_X, GLuint workGroup_Y, GLuint workGroup_Z);
+    void wait();
 };
 
 #endif
