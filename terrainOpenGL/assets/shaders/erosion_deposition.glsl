@@ -63,6 +63,7 @@ void main()
 
     float sedAmount = sedimentTexture.w;
     float hardnesCoef = sedimentTexture.x;
+    float moved = sedimentTexture.y; // total soil settled (+) or dug out (-) here, only for the debug view
 
     // find transport cap
 
@@ -81,6 +82,7 @@ void main()
         tHeight = tHeight - dissolvedSoil;
         wHeight = wHeight + dissolvedSoil;
         sedAmount = sedAmount + dissolvedSoil;
+        moved -= dissolvedSoil;
     }
     else {
         float diff = (sedAmount - transportCap);
@@ -90,6 +92,7 @@ void main()
         tHeight = tHeight + depositedSoil;
         wHeight = wHeight - depositedSoil;
         sedAmount = sedAmount - depositedSoil;
+        moved += depositedSoil;
     }
 
     hardnesCoef = max(K_H_MIN, hardnesCoef - timeStep * K_H * K_S * (sedAmountOld - transportCap));
@@ -97,5 +100,6 @@ void main()
     // WARN: NOT DONE CHECK WHAT NEEDS TO BE UPDATED
     imageStore(heightTmpSampler, ivec2(coords), vec4(albedoHeight.rgb, tHeight));
     imageStore(waterTextureSampler, ivec2(coords), vec4(wVel.xy, wHeightOld, wHeight));
-    imageStore(sedimentTmpSampler, ivec2(coords), vec4(hardnesCoef,0,0,sedAmount));
+    // imageStore(sedimentTmpSampler, ivec2(coords), vec4(hardnesCoef,0,0,sedAmount));
+    imageStore(sedimentTmpSampler, ivec2(coords), vec4(hardnesCoef,moved,0,sedAmount));
 }

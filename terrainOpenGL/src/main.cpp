@@ -219,10 +219,12 @@ int main() {
 
 	bool wireframe = false;
 	bool showFlow = false;
+	bool showSediment = false;
 	bool showMouse = false;
 	bool spacePressed = false;
 	bool wireframePressed = false;
 	bool showFlowPressed = false;
+	bool showSedimentPressed = false;
 	bool reloadWanted = true;
 
 	bool enterPressed = false;
@@ -243,6 +245,8 @@ int main() {
 	_sun[2] = sunPosition.z;
 
 	float steep = 0.15;
+	float friction = 0.0001; // riverbed drag (about 0.003-0.03) / 256 cells per unit
+	float sedimentRange = 0.05; // height change with the full color in the sediment view
 
 	// shader prep textures
 	albedoHeightTexture.Activate();
@@ -306,18 +310,26 @@ int main() {
 	erosionDeposition.set_int("sedimentSampler", 4);
 	erosionDeposition.set_float("timeStep", erosionTimeStep);
 
-	erosionDeposition.set_float("K_C", 0.0001);
+	// capacity: how much soil the water can carry = K_C * slope * speed
+	erosionDeposition.set_float("K_C", 0.0003);
+	// smallest slope used for the capacity, so water on flat ground still carries some soil
 	erosionDeposition.set_float("ALPHA_MIN", 0.05);
+	// water depth needed for the full capacity, higher = thin films erode less
 	erosionDeposition.set_float("K_DMAX", 0.01);
+	// digging speed, when the water carries less than its capacity
 	erosionDeposition.set_float("K_S", 1.0);
+	// settling speed, when the water carries more than its capacity, lower = soil travels further
 	erosionDeposition.set_float("K_D", 1.0);
+	// how fast the ground softens where it's dug out and hardens where soil settles
 	erosionDeposition.set_float("K_H", 0.01);
+	// hardest the ground can get (it starts at 1, lower = harder to dig)
 	erosionDeposition.set_float("K_H_MIN", 0.1);
 
 	erosionSlippage.use();
 	erosionSlippage.set_int("tTextureSize", textureSize);
-	erosionSlippage.set_float("maxSlope",
-							  1.2); // tan of the talus angle, about 50 degrees
+	// sand angle of repose
+	// erosionSlippage.set_float("maxSlope", 0.7); 
+	erosionSlippage.set_float("maxSlope", 1.2); 
 
 	erosionTransport.use();
 	erosionTransport.set_int("tTextureSize", textureSize);
@@ -389,6 +401,10 @@ int main() {
 		ImGui::Text("%s", fpsText.data());
 		ImGui::Checkbox("Wireframe", &wireframe);
 		ImGui::Checkbox("Show water flow", &showFlow);
+		ImGui::Checkbox("Show sediment", &showSediment);
+		ImGui::Text("Sediment range");
+		ImGui::DragFloat("##sedimentRange", &sedimentRange, 0.001, 0.001, 1,
+						 "%.3f", ImGuiSliderFlags_AlwaysClamp);
 
 		ImGui::Text("Perlin");
 		ImGui::Text("frequency");
@@ -400,6 +416,8 @@ int main() {
 
 		ImGui::Text("Steep");
 		ImGui::DragFloat("##steep", &steep, 0.01, 0, 1);
+		ImGui::Text("Water friction");
+		ImGui::DragFloat("##friction", &friction, 0.00001, 0, 0.002, "%.5f");
 		ImGui::End();
 
 		if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS)
@@ -436,6 +454,14 @@ int main() {
 			glfwGetKey(window, GLFW_KEY_F2) == GLFW_RELEASE) {
 			showFlowPressed = false;
 			showFlow = !showFlow;
+		}
+
+		if (glfwGetKey(window, GLFW_KEY_F3) == GLFW_PRESS)
+			showSedimentPressed = true;
+		if (showSedimentPressed &&
+			glfwGetKey(window, GLFW_KEY_F3) == GLFW_RELEASE) {
+			showSedimentPressed = false;
+			showSediment = !showSediment;
 		}
 
 		glfwSetInputMode(window, GLFW_CURSOR,
@@ -488,6 +514,9 @@ int main() {
 		terrainShader.set_vec3("sunPosition",
 							   glm::vec3(_sun[0], _sun[1], _sun[2]));
 
+		erosionFlow.use();
+		erosionFlow.set_float("friction", friction);
+
 		while (simTime >= simInterval) {
 			simTime -= simInterval;
 
@@ -538,6 +567,8 @@ int main() {
 		mainShader.set_float("sandLevel", sandLevel);
 		mainShader.set_float("grassLevel", grassLevel);
 		mainShader.set_float("steep", steep);
+		mainShader.set_int("showSediment", showSediment);
+		mainShader.set_float("sedimentRange", sedimentRange);
 
 		terrainMesh.activate();
 
@@ -551,8 +582,11 @@ int main() {
 		waterDrawShader.set_vec3("sunPosition",
 								 glm::vec3(_sun[0], _sun[1], _sun[2]));
 
-		waterMesh.activate();
-		glDrawElements(GL_PATCHES, waterMesh.indexCount, GL_UNSIGNED_INT, 0);
+		// the water would cover the colors of the sediment view
+		if (!showSediment) {
+			waterMesh.activate();
+			glDrawElements(GL_PATCHES, waterMesh.indexCount, GL_UNSIGNED_INT, 0);
+		}
 
 		ImGui::Render();
 		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());

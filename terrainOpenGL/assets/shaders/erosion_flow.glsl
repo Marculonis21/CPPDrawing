@@ -10,6 +10,7 @@ uniform int tTextureSize;
 uniform int wTextureSize;
 
 uniform float timeStep;
+uniform float friction;
 
 const float L_CELL = 1;
 const float L_PIPE = 1; 
@@ -67,6 +68,11 @@ void main()
     flow.g = coords.y == wTextureSize-1 ? 0 : max(0, flow.g + timeStep*A_PIPE*a_U);
     flow.b = coords.x == wTextureSize-1 ? 0 : max(0, flow.b + timeStep*A_PIPE*a_R);
     flow.a = coords.y == 0              ? 0 : max(0, flow.a + timeStep*A_PIPE*a_D);
+
+    // friction with the ground: strong for fast and thin water, weak for deep water
+    float q = length(vec2(flow.b - flow.r, flow.g - flow.a)); // how much water moves
+    float d = max(wHeight, 1e-4);                             // avoids dividing by 0
+    flow /= 1 + timeStep*friction*q/(d*d);
 
     // distance of points (1*1 for now)
     float fSum = flow.r+flow.g+flow.b+flow.a;
