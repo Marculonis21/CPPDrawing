@@ -14,6 +14,7 @@ uniform float timeStep;
 const float L_CELL = 1;
 const float L_PIPE = 1; 
 const float G = 9.81;
+const float CELLS_PER_UNIT = 256.0; // 2048 cells / mesh 8 units wide
 
 void main()
 {
@@ -56,7 +57,10 @@ void main()
     float a_D = (G * dh_D) / L_PIPE;
 
     // float A_PIPE = (wHeight+tHeight)*50;
-    const float A_PIPE = 50;
+    // const float A_PIPE = 50;
+    // Muck eq. 3.16, scaled because L_CELL is 1 here instead of 1/256
+    // capped to stay stable: unstable above 1/(4*G*timeStep^2), about 4080
+    float A_PIPE = min(CELLS_PER_UNIT*CELLS_PER_UNIT*wHeight, 3000);
 
     // no slip - no water can flow out of the grid
     flow.r = coords.x == 0              ? 0 : max(0, flow.r + timeStep*A_PIPE*a_L);

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <glm/common.hpp>
 #include <glm/exponential.hpp>
@@ -351,6 +352,10 @@ int main() {
 	waterDrawShader.set_int("waterFlowSampler", 3);
 	waterDrawShader.set_int("sedimentSampler", 4);
 
+	const double simInterval = 1.0 / 60.0; // 60 erosion steps per second
+	double simTime = 0;
+	double lastFrame = glfwGetTime();
+
 	double currentTime;
 	while (glfwGetKey(window, GLFW_KEY_ESCAPE) != GLFW_PRESS &&
 		   glfwWindowShouldClose(window) == 0) {
@@ -364,6 +369,10 @@ int main() {
 			nbFrames = 0;
 			lastTime += 1.0;
 		}
+
+		// at most 2 steps per frame, so a slow GPU doesn't fall further behind
+		simTime = std::min(simTime + currentTime - lastFrame, 2 * simInterval);
+		lastFrame = currentTime;
 
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
@@ -386,14 +395,6 @@ int main() {
 		ImGui::DragFloat("##freq", &perlinFrequency);
 		ImGui::Text("octaves");
 		ImGui::DragFloat("##octaves", &perlinOctaves, 0.1, 0, 10);
-
-		ImGui::Text("Levels");
-		ImGui::Text("Water");
-		ImGui::DragFloat("##waterLevel", &waterLevel, 0.01, 0);
-		ImGui::Text("Sand");
-		ImGui::DragFloat("##sand", &sandLevel, 0.01, 0);
-		ImGui::Text("Grass");
-		ImGui::DragFloat("##grass", &grassLevel, 0.01, 0);
 
 		ImGui::DragFloat3("sunPosition:", _sun, 0.1, 0.0);
 
@@ -486,39 +487,46 @@ int main() {
 		terrainShader.set_float("grassLevel", grassLevel);
 		terrainShader.set_vec3("sunPosition",
 							   glm::vec3(_sun[0], _sun[1], _sun[2]));
-		terrainShader.dispatch(textureSize / 32, textureSize / 32, 1);
-		terrainShader.wait();
 
-		if (addWater) {
-			erosionSource.dispatch(waterTextureSize / 32, waterTextureSize / 32,
-								   1);
-			erosionSource.wait();
+		while (simTime >= simInterval) {
+			simTime -= simInterval;
+
+			// normals and slope for this step
+			terrainShader.dispatch(textureSize / 32, textureSize / 32, 1);
+			terrainShader.wait();
+
+			if (addWater) {
+				erosionSource.dispatch(waterTextureSize / 32,
+									   waterTextureSize / 32, 1);
+				erosionSource.wait();
+			}
+
+			/* https://inria.hal.science/inria-00402079/document */
+			/* https://harald.ist.org/paste/erosion.pdf */
+			// erosion process
+			erosionFlow.dispatch(waterTextureSize / 32, waterTextureSize / 32,
+								 1);
+			erosionFlow.wait();
+
+			erosionFlowVelocityField.dispatch(waterTextureSize / 32,
+											  waterTextureSize / 32, 1);
+			erosionFlowVelocityField.wait();
+
+			erosionDeposition.dispatch(waterTextureSize / 32,
+									   waterTextureSize / 32, 1);
+			erosionDeposition.wait();
+
+			erosionSlippage.dispatch(textureSize / 32, textureSize / 32, 1);
+			erosionSlippage.wait();
+
+			erosionTransport.dispatch(waterTextureSize / 32,
+									  waterTextureSize / 32, 1);
+			erosionTransport.wait();
+
+			erosionEvaporation.dispatch(waterTextureSize / 32,
+										waterTextureSize / 32, 1);
+			erosionEvaporation.wait();
 		}
-
-		/* https://inria.hal.science/inria-00402079/document */
-		/* https://harald.ist.org/paste/erosion.pdf */
-		// erosion process
-		erosionFlow.dispatch(waterTextureSize / 32, waterTextureSize / 32, 1);
-		erosionFlow.wait();
-
-		erosionFlowVelocityField.dispatch(waterTextureSize / 32,
-										  waterTextureSize / 32, 1);
-		erosionFlowVelocityField.wait();
-
-		erosionDeposition.dispatch(waterTextureSize / 32, waterTextureSize / 32,
-								   1);
-		erosionDeposition.wait();
-
-		erosionSlippage.dispatch(textureSize / 32, textureSize / 32, 1);
-		erosionSlippage.wait();
-
-		erosionTransport.dispatch(waterTextureSize / 32, waterTextureSize / 32,
-								  1);
-		erosionTransport.wait();
-
-		erosionEvaporation.dispatch(waterTextureSize / 32,
-									waterTextureSize / 32, 1);
-		erosionEvaporation.wait();
 
 		// terrain generation
 		mainShader.use();
