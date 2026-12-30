@@ -127,6 +127,9 @@ float get_noise(vec2 coords) {
     sum = sum / ampSum + 1;
     sum = max(sum, 0.5);
 
+    const float HILL_HEIGHT = 0.5;
+    sum = 1 + (sum - 1)*HILL_HEIGHT;
+
     return sum;
 }
 

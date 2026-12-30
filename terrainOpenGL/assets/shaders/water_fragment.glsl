@@ -111,7 +111,8 @@ vec4 get_reflection(vec3 startPos, vec3 dir)
 
 vec3 get_normal(vec2 uv)
 {
-    const float e = 1.0/2048.0;
+    // const float e = 1.0/2048.0;
+    float e = 1.0/textureSize(waterTextureSampler, 0).x; // one cell
     float dx = get_height(uv + vec2(e, 0)) - get_height(uv - vec2(e, 0));
     float dz = get_height(uv + vec2(0, e)) - get_height(uv - vec2(0, e));
     return normalize(vec3(-dx, 2.0*e*sizeOfMesh, -dz));

@@ -8,7 +8,7 @@ layout(rgba32f, binding = 6) readonly uniform image2D heightTmpSampler;
 uniform int tTextureSize;
 uniform float maxSlope; 
 
-const float RATE = 0.05; 
+const float RATE = 0.05;
 
 
 void main()

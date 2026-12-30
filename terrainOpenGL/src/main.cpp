@@ -147,11 +147,14 @@ int main() {
 	float grassLevel = 0.9;
 	float waterLevel = 0.0;
 
-	float perlinFrequency = 800;
+	// float perlinFrequency = 800; // for textureSize 2048
+	float perlinFrequency = 400; // in cells, so it halves with textureSize
 	float perlinOctaves = 8;
 
-	const int textureSize = 2048;
-	const int waterTextureSize = 2048;
+	// const int textureSize = 2048;
+	// const int waterTextureSize = 2048;
+	const int textureSize = 1024;
+	const int waterTextureSize = 1024;
 	const float tScalingF = (float)textureSize / waterTextureSize;
 
 	const float erosionTimeStep = 0.0025;

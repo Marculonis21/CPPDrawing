@@ -66,5 +66,5 @@ void main()
     // // bilinear interpolation
     // float newSed = mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y);
 
-    imageStore(sedimentSampler, ivec2(coords), vec4(sedimentTexture.rgb,newSed));
+    imageStore(sedimentSampler, ivec2(coords), vec4(sedimentTexture.rgb, newSed));
 }
